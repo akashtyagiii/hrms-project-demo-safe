@@ -1,0 +1,16 @@
+{
+  "name": "hrms-project-demo-safe",
+  "version": "1.0.0",
+  "description": "HRMS Project password demo with fake data",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "private": true
+}
+
+
+
+
+
+
+
+
