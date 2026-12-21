@@ -15,14 +15,16 @@ function send(res,code,obj){res.writeHead(code,{'Content-Type':'application/json
 function body(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on('end',()=>r(d?JSON.parse(d):{}))})}
 const server=http.createServer(async(req,res)=>{
  const url=new URL(req.url,'http://x');
- if(url.pathname==='/'){res.writeHead(200,{'Content-Type':'text/html'});return res.end(fs.readFileSync(path.join(__dirname,'index.html')))}
- if(url.pathname==='/api/login'&&req.method==='POST'){const b=await body(req);const u=users.find(x=>x.email===b.email&&x.password===b.password);return u?send(res,200,{token:sign(u),user:{name:u.name,role:u.role}}):send(res,401,{error:'Invalid demo credentials'})}
+ const routed=url.searchParams.get('path');
+ const pathname=routed?'/api/'+routed:url.pathname;
+ if(pathname==='/'){res.writeHead(200,{'Content-Type':'text/html'});return res.end(fs.readFileSync(path.join(__dirname,'index.html')))}
+ if(pathname==='/api/login'&&req.method==='POST'){const b=await body(req);const u=users.find(x=>x.email===b.email&&x.password===b.password);return u?send(res,200,{token:sign(u),user:{name:u.name,role:u.role}}):send(res,401,{error:'Invalid demo credentials'})}
  const me=auth(req);if(!me)return send(res,401,{error:'Login required'});
- if(url.pathname==='/api/dashboard')return send(res,200,{me,employees:users.map(({password,...u})=>u),leaves,attendance,inventory,stats:{employees:users.length,pendingLeaves:leaves.filter(l=>l.status==='Pending').length,presentToday:attendance.filter(a=>a.status==='Present').length,assets:inventory.length}});
- if(url.pathname==='/api/leaves'&&req.method==='POST'){const b=await body(req);const l={id:Date.now(),employee:me.name,type:b.type||'Casual',from:b.from,to:b.to,status:'Pending'};leaves.unshift(l);return send(res,201,l)}
- if(url.pathname.startsWith('/api/leaves/')&&req.method==='PATCH'){if(!['admin','manager'].includes(me.role))return send(res,403,{error:'RBAC: only admin/manager can approve'});const b=await body(req);const l=leaves.find(x=>x.id==url.pathname.split('/')[3]);if(l)l.status=b.status;return send(res,200,l)}
- if(url.pathname==='/api/attendance/clock'&&req.method==='POST'){const now=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:false});let a=attendance.find(x=>x.employee===me.name);if(!a){a={id:Date.now(),employee:me.name,date:'2026-12-21',in:now,out:'—',status:'Present'};attendance.unshift(a)}else if(a.out==='—')a.out=now;return send(res,200,a)}
- if(url.pathname==='/api/inventory'&&req.method==='POST'){if(me.role!=='admin')return send(res,403,{error:'RBAC: only admin can add assets'});const b=await body(req);const i={id:Date.now(),item:b.item,assignedTo:b.assignedTo||'—',status:b.assignedTo?'Assigned':'Available'};inventory.unshift(i);return send(res,201,i)}
+ if(pathname==='/api/dashboard')return send(res,200,{me,employees:users.map(({password,...u})=>u),leaves,attendance,inventory,stats:{employees:users.length,pendingLeaves:leaves.filter(l=>l.status==='Pending').length,presentToday:attendance.filter(a=>a.status==='Present').length,assets:inventory.length}});
+ if(pathname==='/api/leaves'&&req.method==='POST'){const b=await body(req);const l={id:Date.now(),employee:me.name,type:b.type||'Casual',from:b.from,to:b.to,status:'Pending'};leaves.unshift(l);return send(res,201,l)}
+ if(pathname.startsWith('/api/leaves/')&&req.method==='PATCH'){if(!['admin','manager'].includes(me.role))return send(res,403,{error:'RBAC: only admin/manager can approve'});const b=await body(req);const l=leaves.find(x=>x.id==pathname.split('/')[3]);if(l)l.status=b.status;return send(res,200,l)}
+ if(pathname==='/api/attendance/clock'&&req.method==='POST'){const now=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:false});let a=attendance.find(x=>x.employee===me.name);if(!a){a={id:Date.now(),employee:me.name,date:'2026-12-21',in:now,out:'—',status:'Present'};attendance.unshift(a)}else if(a.out==='—')a.out=now;return send(res,200,a)}
+ if(pathname==='/api/inventory'&&req.method==='POST'){if(me.role!=='admin')return send(res,403,{error:'RBAC: only admin can add assets'});const b=await body(req);const i={id:Date.now(),item:b.item,assignedTo:b.assignedTo||'—',status:b.assignedTo?'Assigned':'Available'};inventory.unshift(i);return send(res,201,i)}
  send(res,404,{error:'Not found'});
 });
 if(require.main===module)server.listen(PORT,()=>console.log('HRMS Project demo http://localhost:'+PORT));
