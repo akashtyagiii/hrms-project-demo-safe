@@ -84,7 +84,7 @@ function body(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on
 
 const server = http.createServer(async (req,res) => {
   const url = new URL(req.url,'http://x');
-  if (url.pathname === '/') { res.writeHead(200,{'Content-Type':'text/html'}); return res.end(fs.readFileSync(path.join(__dirname,'public/index.html'))); }
+  if (url.pathname === '/') { res.writeHead(200,{'Content-Type':'text/html'}); return res.end(fs.readFileSync(path.join(__dirname,'index.html'))); }
   if (url.pathname === '/api/login' && req.method === 'POST') {
     const b = await body(req);
     const u = users.find(x => x.email === b.email && x.password === b.password);
