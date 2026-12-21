@@ -1,27 +1,405 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HRMS Demo — Sanitized</title>
-<style>body{font-family:system-ui;margin:0;background:#0f172a;color:#e2e8f0}main{max-width:1000px;margin:auto;padding:24px}.card{background:#1e293b;border-radius:14px;padding:18px;margin:14px 0}button{background:#38bdf8;border:0;padding:10px 14px;border-radius:8px;font-weight:700;cursor:pointer}input,select{padding:10px;border-radius:8px;border:1px solid #475569;margin:4px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.stat{font-size:32px;font-weight:800}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #334155;text-align:left}.badge{background:#164e63;padding:3px 8px;border-radius:99px}</style></head>
-<body><main><h1>HRMS Platform Demo</h1><p>Sanitized demo • Fake data only • Private company project, demo on request</p>
-<section class="card" id="login"><h2>Demo Login</h2><p>demo@example.com / demo1234 (Admin) • priya@example.com (Manager) • rahul@example.com (Employee)</p><input id="email" value="demo@example.com"><input id="password" type="password" value="demo1234"><button onclick="login()">Login</button><p id="err"></p></section>
-<section id="app" hidden><div class="card"><b id="who"></b> <button onclick="clock()">Clock In/Out</button> <button onclick="logout()">Logout</button></div>
-<div class="grid" id="stats"></div>
-<div class="card"><h2>Leave Requests</h2><input id="from" type="date"><input id="to" type="date"><button onclick="applyLeave()">Apply Leave</button><div id="leaves"></div></div>
-<div class="card"><h2>Attendance</h2><div id="attendance"></div></div>
-<div class="card"><h2>Inventory</h2><input id="item" placeholder="New asset"><button onclick="addItem()">Add Asset (Admin)</button><div id="inventory"></div></div>
-<div class="card"><h2>Employees (RBAC)</h2><div id="employees"></div></div></section></main>
-<script>let token=localStorage.token||'';
-async function api(p,m='GET',b){const r=await fetch(p,{method:m,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:b?JSON.stringify(b):undefined});const d=await r.json();if(!r.ok)throw d.error;return d}
-async function login(){try{const d=await api('/api/login','POST',{email:email.value,password:password.value});token=d.token;localStorage.token=token;load()}catch(e){err.textContent=e}}
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HRMS Project — People Operations Suite</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#0f172a;--mut:#64748b;--line:#e7eaf3;--bg:#f4f6fb;--card:#fff;--vio:#6d28d9;--ind:#4f46e5;--cyan:#06b6d4;--grn:#059669;--amb:#d97706;--red:#dc2626;--r:18px;--sh:0 10px 30px rgba(15,23,42,.07)}
+body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+button{font:inherit;cursor:pointer;border:0}input,select,textarea{font:inherit}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(5,150,105,.45)}100%{box-shadow:0 0 0 10px rgba(5,150,105,0)}}
+@keyframes grow{from{width:0}}
+@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+/* ---------- LOGIN ---------- */
+#login{min-height:100vh;display:grid;grid-template-columns:1.15fr 1fr}
+.hero{position:relative;overflow:hidden;background:linear-gradient(140deg,#1e1b4b,#4f46e5 55%,#0891b2);color:#fff;padding:56px;display:flex;flex-direction:column;justify-content:space-between}
+.hero:before,.hero:after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.12);animation:floaty 7s ease-in-out infinite}
+.hero:before{width:420px;height:420px;right:-140px;top:-140px}.hero:after{width:260px;height:260px;left:-80px;bottom:-60px;animation-delay:1.4s}
+.logo{display:flex;align-items:center;gap:12px;font-weight:800;font-size:20px;position:relative;z-index:1}
+.logo i{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#f59e0b,#ec4899);display:grid;place-items:center;font-style:normal;font-size:20px}
+.hero h1{font-size:52px;line-height:1.05;letter-spacing:-1.5px;position:relative;z-index:1;animation:rise .7s both}
+.hero h1 span{background:linear-gradient(90deg,#fbbf24,#f472b6,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{opacity:.85;max-width:520px;margin-top:16px;line-height:1.6;position:relative;z-index:1;animation:rise .7s .1s both}
+.feat{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px;position:relative;z-index:1;animation:rise .7s .2s both}
+.feat span{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);padding:8px 14px;border-radius:99px;font-size:13px;font-weight:600;backdrop-filter:blur(4px)}
+.hero-stats{display:flex;gap:36px;position:relative;z-index:1}.hero-stats b{font-size:30px;display:block}.hero-stats small{opacity:.75}
+.login-side{display:grid;place-items:center;padding:32px}
+.login-card{width:min(430px,100%);animation:rise .6s both}
+.login-card h2{font-size:30px;letter-spacing:-.6px}.login-card>p{color:var(--mut);margin:8px 0 26px}
+.field{margin-bottom:16px}.field label{font-size:13px;font-weight:700;color:var(--mut);display:block;margin-bottom:7px}
+.field input,.field select,.field textarea{width:100%;padding:14px 16px;border:1.5px solid var(--line);border-radius:13px;background:#fff;outline:none;transition:.2s}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--ind);box-shadow:0 0 0 4px rgba(79,70,229,.13)}
+.btn{background:linear-gradient(135deg,var(--ind),var(--vio));color:#fff;font-weight:700;padding:14px 22px;border-radius:13px;transition:.2s;box-shadow:0 10px 22px rgba(79,70,229,.28)}
+.btn:hover{transform:translateY(-2px);box-shadow:0 16px 30px rgba(79,70,229,.35)}.btn:active{transform:none}
+.btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line);box-shadow:none}
+.btn.sm{padding:8px 14px;border-radius:10px;font-size:13px}
+.btn.green{background:linear-gradient(135deg,#059669,#10b981);box-shadow:none}
+.btn.red{background:#fff;color:var(--red);border:1.5px solid #fecaca;box-shadow:none}
+.wfull{width:100%}
+.roles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:22px 0}
+.roles button{padding:14px 6px;border-radius:14px;background:#fff;border:1.5px solid var(--line);font-weight:700;font-size:13px;transition:.2s}
+.roles button:hover{border-color:var(--ind);transform:translateY(-2px)}.roles small{display:block;color:var(--mut);font-weight:500;margin-top:3px}
+#err{color:var(--red);font-weight:600;min-height:20px;margin-top:12px}
+/* ---------- APP SHELL ---------- */
+#app{display:none;grid-template-columns:262px 1fr;min-height:100vh}
+aside{background:linear-gradient(180deg,#141033,#241a5e 60%,#173a5e);color:#c7d2fe;padding:24px 16px;position:sticky;top:0;height:100vh;overflow:auto}
+aside .logo{color:#fff;padding:0 10px 22px}
+.navlabel{font-size:11px;letter-spacing:1.6px;text-transform:uppercase;opacity:.55;margin:18px 12px 8px;font-weight:800}
+nav button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;color:#c7d2fe;padding:11px 12px;border-radius:12px;font-weight:600;font-size:14.5px;transition:.18s}
+nav button:hover{background:rgba(255,255,255,.09);color:#fff;transform:translateX(3px)}
+nav button.on{background:linear-gradient(90deg,rgba(99,102,241,.95),rgba(168,85,247,.85));color:#fff;box-shadow:0 8px 20px rgba(99,102,241,.4)}
+nav button .ic{width:20px;text-align:center}
+nav button .pill{margin-left:auto;background:#f59e0b;color:#111;font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px}
+.side-user{margin-top:26px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:14px;display:flex;gap:11px;align-items:center}
+main{padding:26px 30px 60px;max-width:1380px;width:100%;margin:auto}
+.topbar{display:flex;align-items:center;gap:16px;margin-bottom:24px;animation:fade .5s both}
+.topbar h2{font-size:27px;letter-spacing:-.6px}.topbar p{color:var(--mut);font-size:14px;margin-top:2px}
+.search{margin-left:auto;display:flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--line);border-radius:13px;padding:11px 15px;width:min(340px,40vw)}
+.search input{border:0;outline:none;width:100%;background:none}
+.icon-btn{width:44px;height:44px;border-radius:13px;background:#fff;border:1.5px solid var(--line);font-size:18px;position:relative;transition:.2s}
+.icon-btn:hover{transform:translateY(-2px)}.icon-btn:after{content:"";position:absolute;top:10px;right:11px;width:8px;height:8px;border-radius:50%;background:#ef4444}
+.view{display:none}.view.on{display:block;animation:rise .45s both}
+.grid{display:grid;gap:18px}.g4{grid-template-columns:repeat(4,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:repeat(2,1fr)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px;box-shadow:var(--sh)}
+.card h3{font-size:16.5px;margin-bottom:4px}.card .sub{color:var(--mut);font-size:13px;margin-bottom:16px}
+.stat{position:relative;overflow:hidden;transition:.25s}.stat:hover{transform:translateY(-4px)}
+.stat .ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:22px;margin-bottom:14px}
+.stat b{font-size:32px;letter-spacing:-1px;display:block}.stat span{color:var(--mut);font-size:13.5px;font-weight:600}
+.stat em{position:absolute;right:16px;top:18px;font-style:normal;font-size:12px;font-weight:800;padding:4px 9px;border-radius:99px}
+.up{background:#dcfce7;color:#166534}.warnb{background:#fef3c7;color:#92400e}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--mut);font-size:11.5px;letter-spacing:1px;text-transform:uppercase;padding:10px 8px;border-bottom:1.5px solid var(--line)}
+td{padding:13px 8px;border-bottom:1px solid #eef1f7;vertical-align:middle}
+tr:last-child td{border-bottom:0}tbody tr{transition:.15s}tbody tr:hover{background:#f8faff}
+.badge{font-size:12px;font-weight:800;padding:4px 11px;border-radius:99px;white-space:nowrap}
+.b-grn{background:#dcfce7;color:#166534}.b-amb{background:#fef3c7;color:#92400e}.b-red{background:#fee2e2;color:#991b1b}
+.b-blu{background:#dbeafe;color:#1e40af}.b-vio{background:#ede9fe;color:#5b21b6}.b-gry{background:#e2e8f0;color:#475569}
+.av{width:40px;height:40px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-weight:800;font-size:13px;flex:none}
+.person{display:flex;align-items:center;gap:12px}.person small{display:block;color:var(--mut)}
+.bar{height:9px;background:#edf0f7;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--ind),#a855f7);animation:grow 1s ease both}
+.bars{display:flex;align-items:flex-end;gap:14px;height:170px;padding-top:10px}
+.bars .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;height:100%;justify-content:flex-end}
+.bars .col i{width:100%;max-width:44px;border-radius:10px 10px 4px 4px;background:linear-gradient(180deg,#818cf8,#4f46e5);transition:.25s;animation:rise .8s both}
+.bars .col:hover i{background:linear-gradient(180deg,#f472b6,#a855f7);transform:scaleY(1.03)}
+.bars small{color:var(--mut);font-weight:700}
+.donut{width:168px;height:168px;border-radius:50%;margin:6px auto;display:grid;place-items:center;animation:fade 1s both}
+.donut>div{width:112px;height:112px;background:#fff;border-radius:50%;display:grid;place-items:center;text-align:center}
+.donut b{font-size:26px;display:block}.donut small{color:var(--mut)}
+.legend{display:flex;flex-direction:column;gap:9px;font-size:14px}.legend i{width:11px;height:11px;border-radius:4px;display:inline-block;margin-right:9px}
+.kanban{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.kcol{background:#eceff8;border-radius:16px;padding:14px;min-height:220px}
+.kcol h4{font-size:13px;letter-spacing:.6px;text-transform:uppercase;color:var(--mut);margin-bottom:12px;display:flex;justify-content:space-between}
+.kcard{background:#fff;border-radius:13px;padding:14px;margin-bottom:11px;box-shadow:var(--sh);transition:.2s}
+.kcard:hover{transform:translateY(-3px) rotate(-.4deg)}.kcard small{color:var(--mut)}
+.emp-card{text-align:center;transition:.25s}.emp-card:hover{transform:translateY(-5px)}
+.emp-card .av{width:66px;height:66px;font-size:21px;margin:0 auto 12px}
+.emp-card p{color:var(--mut);font-size:13px;margin-top:3px}
+.ann{display:flex;gap:14px;padding:15px 0;border-bottom:1px solid #eef1f7}.ann:last-child{border:0}
+.ann .ic{width:44px;height:44px;border-radius:13px;background:#ede9fe;display:grid;place-items:center;font-size:19px;flex:none}
+.ann small{color:var(--mut)}
+.clock-hero{background:linear-gradient(135deg,#312e81,#6d28d9 55%,#db2777);color:#fff;border:0;overflow:hidden;position:relative}
+.clock-hero:before{content:"";position:absolute;width:300px;height:300px;border-radius:50%;background:rgba(255,255,255,.13);right:-90px;top:-130px;animation:floaty 6s ease-in-out infinite}
+.clock-hero .time{font-size:52px;font-weight:800;letter-spacing:-1.5px}
+.dot{width:10px;height:10px;border-radius:50%;background:#34d399;display:inline-block;animation:pulse 1.6s infinite}
+.toast{position:fixed;right:24px;bottom:24px;background:#0f172a;color:#fff;padding:15px 20px;border-radius:14px;font-weight:600;box-shadow:0 18px 40px rgba(0,0,0,.3);opacity:0;transform:translateY(14px);transition:.3s;z-index:60;max-width:min(420px,90vw)}
+.toast.show{opacity:1;transform:none}
+.modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(4px);display:none;place-items:center;z-index:50;padding:18px}
+.modal-bg.on{display:grid}
+.modal{background:#fff;border-radius:22px;padding:28px;width:min(480px,100%);animation:rise .35s both;max-height:92vh;overflow:auto}
+.modal h3{font-size:21px;margin-bottom:18px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}.mt{margin-top:18px}
+.mut{color:var(--mut)}.small{font-size:13px}
+@media(max-width:1050px){.g4{grid-template-columns:repeat(2,1fr)}.g3,.g2,.kanban{grid-template-columns:1fr 1fr}#login{grid-template-columns:1fr}.hero{padding:36px}.hero h1{font-size:38px}}
+@media(max-width:760px){#app{grid-template-columns:1fr}aside{position:static;height:auto}nav{display:flex;overflow:auto}nav button{white-space:nowrap}.navlabel,.side-user{display:none}.g4,.g3,.g2,.kanban{grid-template-columns:1fr}main{padding:18px}.search{display:none}}
+</style></head>
+<body>
+<!-- ================= LOGIN ================= -->
+<section id="login">
+  <div class="hero">
+    <div class="logo"><i>◆</i> HRMS Project</div>
+    <div>
+      <h1>People operations,<br><span>beautifully run.</span></h1>
+      <p>One workspace for your entire workforce — hiring, onboarding, attendance, leave, payroll, performance, expenses, assets and support.</p>
+      <div class="feat"><span>👥 Employees</span><span>🕘 Attendance</span><span>🌴 Leave</span><span>💸 Payroll</span><span>🎯 Performance</span><span>🧾 Expenses</span><span>💻 Assets</span><span>🎧 Helpdesk</span></div>
+    </div>
+    <div class="hero-stats"><div><b>13</b><small>HR modules</small></div><div><b>RBAC</b><small>Role-based access</small></div><div><b>JWT</b><small>Secure auth</small></div></div>
+  </div>
+  <div class="login-side"><div class="login-card">
+    <h2>Welcome back 👋</h2><p>Sign in to the HRMS Project demo. Pick a role to see role-based access in action.</p>
+    <div class="roles">
+      <button onclick="fill('demo@example.com')">👑 Admin<small>Full access</small></button>
+      <button onclick="fill('priya@example.com')">🧭 Manager<small>Team approvals</small></button>
+      <button onclick="fill('rahul@example.com')">🧑‍💻 Employee<small>Self service</small></button>
+    </div>
+    <div class="field"><label>Work email</label><input id="email" value="demo@example.com" autocomplete="username"></div>
+    <div class="field"><label>Password</label><input id="password" type="password" value="demo1234" autocomplete="current-password"></div>
+    <button class="btn wfull" onclick="login()">Sign in to workspace →</button>
+    <p id="err"></p>
+    <p class="mut small">Demo only • Fake seed data • Password for all roles: <b>demo1234</b></p>
+  </div></div>
+</section>
+
+<!-- ================= APP ================= -->
+<div id="app">
+<aside>
+  <div class="logo"><i>◆</i> HRMS Project</div>
+  <div class="navlabel">Overview</div>
+  <nav id="nav">
+    <button data-v="dashboard" class="on"><span class="ic">🏠</span>Dashboard</button>
+    <button data-v="employees"><span class="ic">👥</span>Employees</button>
+    <button data-v="recruitment"><span class="ic">🧲</span>Recruitment</button>
+    <button data-v="onboarding"><span class="ic">🚀</span>Onboarding</button>
+  </nav>
+  <div class="navlabel">Workforce</div>
+  <nav>
+    <button data-v="attendance"><span class="ic">🕘</span>Attendance</button>
+    <button data-v="leave"><span class="ic">🌴</span>Leave<span class="pill" id="pillLeave"></span></button>
+    <button data-v="payroll"><span class="ic">💸</span>Payroll</button>
+    <button data-v="performance"><span class="ic">🎯</span>Performance</button>
+  </nav>
+  <div class="navlabel">Operations</div>
+  <nav>
+    <button data-v="expenses"><span class="ic">🧾</span>Expenses<span class="pill" id="pillExp"></span></button>
+    <button data-v="assets"><span class="ic">💻</span>Assets</button>
+    <button data-v="documents"><span class="ic">📁</span>Documents</button>
+    <button data-v="helpdesk"><span class="ic">🎧</span>Helpdesk<span class="pill" id="pillTick"></span></button>
+    <button data-v="reports"><span class="ic">📊</span>Reports</button>
+    <button data-v="settings"><span class="ic">🛡️</span>Roles &amp; Access</button>
+  </nav>
+  <div class="side-user"><span class="av" id="sideAv" style="background:linear-gradient(135deg,#f59e0b,#ec4899)">DA</span>
+    <div><b id="sideName" style="color:#fff;font-size:14px"></b><br><small id="sideRole"></small></div>
+    <button onclick="logout()" title="Logout" style="margin-left:auto;background:none;color:#fff;font-size:18px">⏻</button></div>
+</aside>
+
+<main>
+  <div class="topbar">
+    <div><h2 id="pageTitle">Dashboard</h2><p id="pageSub">Here's what's happening across your people today.</p></div>
+    <div class="search">🔎<input id="globalSearch" placeholder="Search employees, modules…" oninput="onSearch(this.value)"></div>
+    <button class="icon-btn" onclick="toast('🔔 3 updates: leave approvals, payroll, announcement')">🔔</button>
+    <button class="btn sm" onclick="openModal('leaveModal')">+ Apply Leave</button>
+  </div>
+  <div id="views"></div>
+</main>
+</div>
+
+<!-- Leave modal -->
+<div class="modal-bg" id="leaveModal"><div class="modal">
+  <h3>🌴 Apply for leave</h3>
+  <div class="field"><label>Leave type</label><select id="lvType"><option>Casual</option><option>Sick</option><option>Earned</option><option>Work From Home</option></select></div>
+  <div class="grid g2"><div class="field"><label>From</label><input id="lvFrom" type="date"></div>
+  <div class="field"><label>To</label><input id="lvTo" type="date"></div></div>
+  <div class="field"><label>Reason</label><textarea id="lvReason" rows="2" placeholder="Brief reason…"></textarea></div>
+  <div class="row sp mt"><button class="btn ghost" onclick="closeModal('leaveModal')">Cancel</button>
+  <button class="btn" onclick="applyLeave()">Submit request</button></div>
+</div></div>
+
+<!-- Asset modal -->
+<div class="modal-bg" id="assetModal"><div class="modal">
+  <h3>💻 Add asset</h3>
+  <div class="field"><label>Asset name</label><input id="asItem" placeholder="e.g. MacBook Air M3"></div>
+  <div class="field"><label>Assign to (optional)</label><input id="asTo" placeholder="Employee name"></div>
+  <div class="row sp mt"><button class="btn ghost" onclick="closeModal('assetModal')">Cancel</button>
+  <button class="btn" onclick="addAsset()">Add asset</button></div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+<script>
+let token = localStorage.token || '', D = null, query = '';
+const $ = id => document.getElementById(id);
+const COLORS = ['#6366f1','#ec4899','#f59e0b','#06b6d4','#10b981','#a855f7','#ef4444','#3b82f6'];
+const initials = n => n.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
+const colorFor = n => COLORS[[...n].reduce((s,c)=>s+c.charCodeAt(0),0) % COLORS.length];
+const av = n => `<span class="av" style="background:${colorFor(n)}">${initials(n)}</span>`;
+const person = (n,s='') => `<div class="person">${av(n)}<div><b>${n}</b>${s?`<small>${s}</small>`:''}</div></div>`;
+const inr = n => '₹' + n.toLocaleString('en-IN');
+function badge(s){const m={Pending:'b-amb',Approved:'b-grn',Rejected:'b-red',Present:'b-grn',Late:'b-amb','On Leave':'b-vio',Active:'b-grn',Probation:'b-blu',Assigned:'b-blu',Available:'b-grn',Maintenance:'b-red',Open:'b-red','In Progress':'b-amb',Resolved:'b-grn',Processed:'b-grn',Reimbursed:'b-vio',High:'b-red',Medium:'b-amb',Low:'b-gry',Outstanding:'b-vio',Exceeds:'b-grn',Meets:'b-blu'};return `<span class="badge ${m[s]||'b-gry'}">${s}</span>`}
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),3400)}
+async function api(p,m='GET',b){const r=await fetch(p,{method:m,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:b?JSON.stringify(b):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw d.error||'Something went wrong';return d}
+function fill(email){$('email').value=email;$('password').value='demo1234';login()}
+async function login(){try{const d=await api('/api/login','POST',{email:$('email').value,password:$('password').value});token=d.token;localStorage.token=token;await load();toast('✅ Welcome, '+d.user.name+' ('+d.user.role+')')}catch(e){$('err').textContent=e}}
 function logout(){localStorage.removeItem('token');location.reload()}
-function table(rows,cols){return '<table><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+cols.map(c=>'<td>'+r[c.toLowerCase()]??''+'</td>').join('')+'</tr>').join('')+'</table>'}
-async function load(){const d=await api('/api/dashboard');loginEl=document.getElementById('login');loginEl.hidden=true;app.hidden=false;who.textContent=d.me.name+' • '+d.me.role;
-stats.innerHTML=Object.entries(d.stats).map(([k,v])=>`<div class="card"><div class="stat">${v}</div>${k}</div>`).join('');
-leaves.innerHTML=d.leaves.map(l=>`<p>${l.employee} • ${l.type} ${l.from}→${l.to} <span class="badge">${l.status}</span> <button onclick="act(${l.id},'Approved')">Approve</button> <button onclick="act(${l.id},'Rejected')">Reject</button></p>`).join('');
-attendance.innerHTML=d.attendance.map(a=>`<p>${a.employee} • ${a.date} • In ${a.in} Out ${a.out}</p>`).join('');
-inventory.innerHTML=d.inventory.map(i=>`<p>${i.item} • ${i.assignedTo} • ${i.status}</p>`).join('');
-employees.innerHTML=d.employees.map(u=>`<p>${u.name} • ${u.dept} • <span class="badge">${u.role}</span></p>`).join('')}
-async function act(id,status){try{await api('/api/leaves/'+id,'PATCH',{status});load()}catch(e){alert(e)}}
-async function applyLeave(){await api('/api/leaves','POST',{from:from.value,to:to.value});load()}
-async function clock(){await api('/api/attendance/clock','POST',{});load()}
-async function addItem(){try{await api('/api/inventory','POST',{item:item.value});load()}catch(e){alert(e)}}
-if(token)load().catch(()=>{});
+function openModal(id){$(id).classList.add('on')} function closeModal(id){$(id).classList.remove('on')}
+document.querySelectorAll('.modal-bg').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('on')}));
+const TITLES={dashboard:['Dashboard',"Here's what's happening across your people today."],employees:['Employees','Directory, departments and employment status.'],recruitment:['Recruitment','Hiring pipeline from application to offer.'],onboarding:['Onboarding','New joiner journey and pending tasks.'],attendance:['Attendance','Clock in/out, presence and work hours.'],leave:['Leave Management','Balances, requests and approvals.'],payroll:['Payroll','Monthly salary run, deductions and payslips.'],performance:['Performance','Goals, progress and review ratings.'],expenses:['Expenses','Claims, approvals and reimbursements.'],assets:['Asset Inventory','Devices and equipment assigned to employees.'],documents:['Documents & Policies','Company policies, templates and compliance.'],helpdesk:['Helpdesk','IT, HR and payroll support tickets.'],reports:['Reports & Analytics','Headcount, attendance and cost insights.'],settings:['Roles & Access (RBAC)','Who can do what — enforced by the API.']};
+function show(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='view-'+v));
+  $('pageTitle').textContent=TITLES[v][0];$('pageSub').textContent=TITLES[v][1];window.scrollTo({top:0,behavior:'smooth'})}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+function onSearch(q){query=q.toLowerCase();if(q)show('employees');renderEmployees()}
+
+async function load(){D=await api('/api/dashboard');
+  $('login').style.display='none';$('app').style.display='grid';
+  $('sideName').textContent=D.me.name;$('sideRole').textContent=D.me.title+' • '+D.me.role;
+  $('sideAv').textContent=initials(D.me.name);
+  $('pillLeave').textContent=D.stats.pendingLeaves||'';$('pillExp').textContent=D.stats.pendingExpenses||'';$('pillTick').textContent=D.stats.openTickets||'';
+  renderAll();show('dashboard');tickClock();setInterval(tickClock,1000)}
+function tickClock(){const el=$('liveClock');if(el)el.textContent=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+async function refresh(){const cur=document.querySelector('nav button.on')?.dataset.v||'dashboard';await load();show(cur)}
+async function act(path,body,ok){try{await api(path,'PATCH',body);toast(ok);refresh()}catch(e){toast('⛔ '+e)}}
+async function applyLeave(){const f=$('lvFrom').value,t=$('lvTo').value;if(!f||!t)return toast('⚠️ Pick from & to dates');
+  const days=Math.max(1,Math.round((new Date(t)-new Date(f))/864e5)+1);
+  try{await api('/api/leaves','POST',{type:$('lvType').value,from:f,to:t,days,reason:$('lvReason').value});closeModal('leaveModal');toast('🌴 Leave request submitted');refresh()}catch(e){toast('⛔ '+e)}}
+async function addAsset(){if(!$('asItem').value.trim())return toast('⚠️ Enter asset name');
+  try{await api('/api/inventory','POST',{item:$('asItem').value,assignedTo:$('asTo').value||undefined});closeModal('assetModal');toast('💻 Asset added');refresh()}catch(e){toast('⛔ '+e)}}
+async function clock(){try{await api('/api/attendance/clock','POST',{});toast('🕘 Attendance updated');refresh()}catch(e){toast('⛔ '+e)}}
+
+function statCard(ic,bg,val,label,tag,cls){return `<div class="card stat"><em class="${cls}">${tag}</em><div class="ic" style="background:${bg}">${ic}</div><b>${val}</b><span>${label}</span></div>`}
+function renderAll(){const s=D.stats;
+$('views').innerHTML = `
+<!-- DASHBOARD -->
+<section class="view" id="view-dashboard">
+ <div class="grid g4">
+  ${statCard('👥','#ede9fe',s.employees,'Total employees','+1 this month','up')}
+  ${statCard('🟢','#dcfce7',s.presentToday,'Present today',Math.round(s.presentToday/s.employees*100)+'% attendance','up')}
+  ${statCard('🌴','#fef3c7',s.pendingLeaves,'Leave approvals pending','Needs action','warnb')}
+  ${statCard('💸','#dbeafe',inr(s.payrollTotal),'Dec payroll (net)','6 payslips','up')}
+ </div>
+ <div class="grid g2 mt">
+  <div class="card clock-hero"><p style="opacity:.85;font-weight:700"><span class="dot"></span>&nbsp; LIVE ATTENDANCE</p>
+    <div class="time" id="liveClock">--:--:--</div>
+    <p style="opacity:.9;margin:6px 0 20px">${new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} • ${D.me.name}</p>
+    <button class="btn" style="background:#fff;color:#4c1d95;box-shadow:none" onclick="clock()">⏱️ Clock In / Out</button></div>
+  <div class="card"><h3>📣 Announcements</h3><p class="sub">Latest from HR</p>
+    ${D.announcements.map(a=>`<div class="ann"><div class="ic">📢</div><div><b>${a.title}</b><br><small>${a.date} • ${a.tag}</small></div></div>`).join('')}</div>
+ </div>
+ <div class="grid g2 mt">
+  <div class="card"><h3>Weekly attendance</h3><p class="sub">Employees present per day</p>
+    <div class="bars">${[['Mon',92],['Tue',88],['Wed',95],['Thu',90],['Fri',84],['Sat',30],['Sun',12]].map(([d,v])=>`<div class="col"><small>${v}%</small><i style="height:${v*1.25}px"></i><small>${d}</small></div>`).join('')}</div></div>
+  <div class="card"><h3>Department split</h3><p class="sub">Headcount by team</p>
+    <div class="row" style="gap:26px"><div class="donut" style="background:conic-gradient(#6366f1 0 38%,#ec4899 38% 56%,#f59e0b 56% 72%,#06b6d4 72% 88%,#10b981 88% 100%)"><div><div><b>${s.employees}</b><small>people</small></div></div></div>
+    <div class="legend"><span><i style="background:#6366f1"></i>Engineering</span><span><i style="background:#ec4899"></i>Design</span><span><i style="background:#f59e0b"></i>Sales</span><span><i style="background:#06b6d4"></i>Finance</span><span><i style="background:#10b981"></i>HR & Marketing</span></div></div></div>
+ </div>
+ <div class="card mt"><div class="row sp"><div><h3>Pending approvals</h3><p class="sub">Leave requests waiting for a decision</p></div><button class="btn ghost sm" onclick="show('leave')">View all →</button></div>
+   ${leaveTable(D.leaves.filter(l=>l.status==='Pending'))}</div>
+</section>
+
+<!-- EMPLOYEES -->
+<section class="view" id="view-employees"><div id="empWrap"></div></section>
+
+<!-- RECRUITMENT -->
+<section class="view" id="view-recruitment">
+ <div class="grid g4">${statCard('🧲','#ede9fe','7','Candidates in pipeline','3 open roles','up')}${statCard('🎙️','#dbeafe','2','Interviews this week','Scheduled','up')}${statCard('📄','#fef3c7','1','Offers out','Awaiting sign','warnb')}${statCard('⏳','#dcfce7','18 days','Avg. time to hire','-4 days','up')}</div>
+ <div class="kanban mt">${D.recruitment.map(c=>`<div class="kcol"><h4>${c.stage}<span>${c.candidates.length}</span></h4>
+   ${c.candidates.map(x=>`<div class="kcard">${person(x.name,x.role)}<div class="mt"><span class="badge b-vio">Resume ✓</span> <span class="badge b-gry">Notice: 30d</span></div></div>`).join('')}</div>`).join('')}</div>
+</section>
+
+<!-- ONBOARDING -->
+<section class="view" id="view-onboarding"><div class="grid g2">
+ ${D.onboarding.map(o=>`<div class="card"><div class="row sp">${person(o.name,o.role)}<b>${o.progress}%</b></div>
+   <div class="bar mt"><i style="width:${o.progress}%"></i></div>
+   <p class="mut small mt">✅ Documents &nbsp; ✅ Offer signed &nbsp; ⏳ ${o.pending}</p></div>`).join('')}
+ <div class="card"><h3>Onboarding checklist</h3><p class="sub">Standard new-joiner journey</p>
+   ${['Offer & documents','Bank & PF details','Laptop & accounts','Buddy assigned','Day-1 induction','30-60-90 plan'].map((x,i)=>`<p style="padding:9px 0;border-bottom:1px solid #eef1f7">${i<4?'✅':'⬜'} ${x}</p>`).join('')}</div>
+</div></section>
+
+<!-- ATTENDANCE -->
+<section class="view" id="view-attendance">
+ <div class="grid g4">${statCard('🟢','#dcfce7',s.presentToday,'Present','Today','up')}${statCard('⏰','#fef3c7','1','Late arrivals','After 9:30','warnb')}${statCard('🌴','#ede9fe','1','On leave','Approved','up')}${statCard('🏠','#dbeafe','2','Working remote','WFH today','up')}</div>
+ <div class="card mt"><div class="row sp"><div><h3>Today's attendance</h3><p class="sub">${new Date().toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'})}</p></div>
+ <button class="btn sm" onclick="clock()">⏱️ Clock In / Out</button></div>
+ <table><thead><tr><th>Employee</th><th>Clock in</th><th>Clock out</th><th>Status</th></tr></thead>
+ <tbody>${D.attendance.map(a=>`<tr><td>${person(a.employee)}</td><td><b>${a.in}</b></td><td>${a.out}</td><td>${badge(a.status)}</td></tr>`).join('')}</tbody></table></div>
+</section>
+
+<!-- LEAVE -->
+<section class="view" id="view-leave">
+ <div class="grid g4">${statCard('🌴','#dcfce7','12','Casual leave balance','days left','up')}${statCard('🤒','#fee2e2','8','Sick leave balance','days left','up')}${statCard('🏖️','#dbeafe','15','Earned leave balance','days left','up')}${statCard('⏳','#fef3c7',s.pendingLeaves,'Pending requests','Team','warnb')}</div>
+ <div class="card mt"><div class="row sp"><div><h3>Leave requests</h3><p class="sub">Admin / manager can approve — try it as employee to see RBAC block</p></div>
+ <button class="btn sm" onclick="openModal('leaveModal')">+ Apply Leave</button></div>${leaveTable(D.leaves)}</div>
+</section>
+
+<!-- PAYROLL -->
+<section class="view" id="view-payroll">
+ <div class="grid g4">${statCard('💸','#dcfce7',inr(s.payrollTotal),'Net payout — Dec','6 employees','up')}${statCard('🧾','#dbeafe','4','Payslips processed','Dec 2026','up')}${statCard('🏛️','#ede9fe',inr(28400),'PF + TDS deducted','Statutory','up')}${statCard('📅','#fef3c7','31 Dec','Salary credit date','Scheduled','warnb')}</div>
+ <div class="card mt"><h3>December 2026 payroll run</h3><p class="sub">Gross, deductions (PF/TDS) and net pay</p>
+ <table><thead><tr><th>Employee</th><th>Gross</th><th>Deductions</th><th>Net pay</th><th>Status</th><th></th></tr></thead>
+ <tbody>${D.payroll.map(p=>`<tr><td>${person(p.employee,p.dept)}</td><td>${inr(p.gross)}</td><td class="mut">− ${inr(p.deductions)}</td><td><b>${inr(p.net)}</b></td><td>${badge(p.status)}</td><td><button class="btn ghost sm" onclick="toast('🧾 Payslip PDF would download here (demo)')">Payslip</button></td></tr>`).join('')}</tbody></table></div>
+</section>
+
+<!-- PERFORMANCE -->
+<section class="view" id="view-performance"><div class="grid g2">
+ ${D.performance.map(p=>`<div class="card"><div class="row sp">${person(p.employee,p.goal)}${badge(p.rating)}</div>
+  <div class="row sp mt"><span class="mut small">Goal progress</span><b>${p.progress}%</b></div>
+  <div class="bar" style="margin-top:8px"><i style="width:${p.progress}%"></i></div></div>`).join('')}
+ <div class="card"><h3>Review cycle</h3><p class="sub">Q4 2026</p>
+  <p style="padding:9px 0;border-bottom:1px solid #eef1f7">✅ Self review submitted</p>
+  <p style="padding:9px 0;border-bottom:1px solid #eef1f7">✅ Manager review</p>
+  <p style="padding:9px 0">⏳ Calibration & ratings release — 10 Jan</p></div>
+</div></section>
+
+<!-- EXPENSES -->
+<section class="view" id="view-expenses">
+ <div class="grid g4">${statCard('🧾','#fef3c7',s.pendingExpenses,'Pending claims','Needs approval','warnb')}${statCard('✅','#dcfce7',inr(5800),'Approved this month','1 claim','up')}${statCard('💳','#ede9fe',inr(1299),'Reimbursed','To bank','up')}${statCard('📈','#dbeafe',inr(10409),'Total claimed — Dec','4 claims','up')}</div>
+ <div class="card mt"><h3>Expense claims</h3><p class="sub">Travel, software, client meetings and more</p>
+ <table><thead><tr><th>Employee</th><th>Category</th><th>Note</th><th>Date</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
+ <tbody>${D.expenses.map(e=>`<tr><td>${person(e.employee)}</td><td>${e.category}</td><td class="mut">${e.note}</td><td>${e.date}</td><td><b>${inr(e.amount)}</b></td><td>${badge(e.status)}</td>
+ <td>${e.status==='Pending'?`<button class="btn green sm" onclick="act('/api/expenses/${e.id}',{status:'Approved'},'✅ Expense approved')">Approve</button>`:'—'}</td></tr>`).join('')}</tbody></table></div>
+</section>
+
+<!-- ASSETS -->
+<section class="view" id="view-assets">
+ <div class="grid g4">${statCard('💻','#dbeafe',s.assets,'Total assets','Inventory','up')}${statCard('👤','#ede9fe',D.inventory.filter(i=>i.status==='Assigned').length,'Assigned','To employees','up')}${statCard('📦','#dcfce7',D.inventory.filter(i=>i.status==='Available').length,'Available','In stock','up')}${statCard('🔧','#fee2e2',D.inventory.filter(i=>i.status==='Maintenance').length,'Maintenance','Repair','warnb')}</div>
+ <div class="card mt"><div class="row sp"><div><h3>Asset inventory</h3><p class="sub">Only admin can add assets (RBAC)</p></div>
+ <button class="btn sm" onclick="openModal('assetModal')">+ Add Asset</button></div>
+ <table><thead><tr><th>Asset</th><th>Tag</th><th>Assigned to</th><th>Condition</th><th>Status</th></tr></thead>
+ <tbody>${D.inventory.map(i=>`<tr><td><b>${i.item}</b></td><td class="mut">${i.tag}</td><td>${i.assignedTo==='—'?'—':person(i.assignedTo)}</td><td>${i.condition}</td><td>${badge(i.status)}</td></tr>`).join('')}</tbody></table></div>
+</section>
+
+<!-- DOCUMENTS -->
+<section class="view" id="view-documents"><div class="grid g3">
+ ${D.documents.map(d=>`<div class="card emp-card" style="text-align:left"><div class="ic" style="width:52px;height:52px;border-radius:15px;background:#ede9fe;display:grid;place-items:center;font-size:24px;margin-bottom:14px">📄</div>
+  <h3>${d.name}</h3><p>${d.type} • Updated ${d.updated}</p>
+  <button class="btn ghost sm mt" onclick="toast('📄 ${d.name} would open here (demo)')">Open document</button></div>`).join('')}
+</div></section>
+
+<!-- HELPDESK -->
+<section class="view" id="view-helpdesk">
+ <div class="grid g4">${statCard('🎧','#fee2e2',s.openTickets,'Open tickets','Support queue','warnb')}${statCard('🔥','#fef3c7','1','High priority','VPN issue','warnb')}${statCard('✅','#dcfce7','1','Resolved','This week','up')}${statCard('⏱️','#dbeafe','4.2h','Avg. resolution','SLA 24h','up')}</div>
+ <div class="card mt"><h3>Support tickets</h3><p class="sub">IT, HR, payroll and asset requests</p>
+ <table><thead><tr><th>Ticket</th><th>Raised by</th><th>Category</th><th>Priority</th><th>Status</th><th>Action</th></tr></thead>
+ <tbody>${D.tickets.map(t=>`<tr><td><b>#${t.id} ${t.title}</b></td><td>${person(t.raisedBy)}</td><td>${t.category}</td><td>${badge(t.priority)}</td><td>${badge(t.status)}</td>
+ <td>${t.status!=='Resolved'?`<button class="btn green sm" onclick="act('/api/tickets/${t.id}',{status:'Resolved'},'✅ Ticket resolved')">Resolve</button>`:'—'}</td></tr>`).join('')}</tbody></table></div>
+</section>
+
+<!-- REPORTS -->
+<section class="view" id="view-reports"><div class="grid g2">
+ <div class="card"><h3>Headcount growth</h3><p class="sub">Last 7 months</p>
+  <div class="bars">${[['Jun',40],['Jul',48],['Aug',55],['Sep',62],['Oct',70],['Nov',82],['Dec',95]].map(([d,v])=>`<div class="col"><i style="height:${v*1.5}px"></i><small>${d}</small></div>`).join('')}</div></div>
+ <div class="card"><h3>People metrics</h3><p class="sub">December 2026 snapshot</p>
+  ${[['Attendance rate','93%'],['Leave utilisation','41%'],['Attrition (quarter)','2.1%'],['Offer acceptance','86%'],['Avg. tenure','1.8 yrs'],['Gender diversity','44% women']].map(([k,v])=>`<div class="row sp" style="padding:12px 0;border-bottom:1px solid #eef1f7"><span class="mut">${k}</span><b>${v}</b></div>`).join('')}</div>
+ <div class="card"><h3>Payroll cost by department</h3><p class="sub">Monthly net payout</p>
+  ${[['Engineering',72],['Sales',48],['Design',36],['Finance',28],['Marketing',24]].map(([k,v])=>`<div class="mt"><div class="row sp"><span>${k}</span><b>${v}%</b></div><div class="bar" style="margin-top:7px"><i style="width:${v}%"></i></div></div>`).join('')}</div>
+ <div class="card"><h3>Export reports</h3><p class="sub">Download-ready summaries</p>
+  ${['Attendance register — Dec','Leave balance report','Payroll summary','Asset inventory','Headcount report'].map(x=>`<div class="row sp" style="padding:11px 0;border-bottom:1px solid #eef1f7"><span>📊 ${x}</span><button class="btn ghost sm" onclick="toast('⬇️ ${x} export started (demo)')">Export</button></div>`).join('')}</div>
+</div></section>
+
+<!-- SETTINGS / RBAC -->
+<section class="view" id="view-settings">
+ <div class="card"><h3>🛡️ Role-based access control</h3><p class="sub">Enforced server-side with JWT claims — switch roles from the login screen and try approving leave as an employee.</p>
+ <table><thead><tr><th>Capability</th><th>👑 Admin</th><th>🧭 Manager</th><th>🧑‍💻 Employee</th></tr></thead><tbody>
+ ${[['View dashboard & directory','✅','✅','✅'],['Apply leave / clock in-out','✅','✅','✅'],['Approve leave & expenses','✅','✅','⛔'],['Add / assign assets','✅','⛔','⛔'],['Payroll & reports','✅','👁️ Team','👁️ Own payslip'],['Manage roles & policies','✅','⛔','⛔']].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}
+ </tbody></table>
+ <p class="mut small mt">You are signed in as <b>${D.me.name}</b> with role <b>${D.me.role}</b>. Auth: JWT (HS256) • Passwords never leave the server • Demo data resets on restart.</p></div>
+</section>`;
+renderEmployees();
+}
+function leaveTable(rows){if(!rows.length)return '<p class="mut">🎉 Nothing pending. All caught up!</p>';
+ return `<table><thead><tr><th>Employee</th><th>Type</th><th>Dates</th><th>Reason</th><th>Status</th><th>Action</th></tr></thead><tbody>
+ ${rows.map(l=>`<tr><td>${person(l.employee)}</td><td>${l.type}</td><td>${l.from} → ${l.to}<br><small class="mut">${l.days} day(s)</small></td><td class="mut">${l.reason||'—'}</td><td>${badge(l.status)}</td>
+ <td>${l.status==='Pending'?`<button class="btn green sm" onclick="act('/api/leaves/${l.id}',{status:'Approved'},'✅ Leave approved')">Approve</button> <button class="btn red sm" onclick="act('/api/leaves/${l.id}',{status:'Rejected'},'❌ Leave rejected')">Reject</button>`:'—'}</td></tr>`).join('')}
+ </tbody></table>`}
+function renderEmployees(){if(!D)return;const list=D.employees.filter(u=>!query||(u.name+u.dept+u.title+u.role).toLowerCase().includes(query));
+ $('empWrap').innerHTML=`<div class="grid g4" style="margin-bottom:18px">
+  ${statCard('👥','#ede9fe',D.employees.length,'Total employees','All departments','up')}
+  ${statCard('🟢','#dcfce7',D.employees.filter(u=>u.status==='Active').length,'Active','Working','up')}
+  ${statCard('🌴','#fef3c7',D.employees.filter(u=>u.status==='On Leave').length,'On leave','Today','warnb')}
+  ${statCard('🏢','#dbeafe',new Set(D.employees.map(u=>u.dept)).size,'Departments','Teams','up')}</div>
+ <div class="grid g3">${list.map(u=>`<div class="card emp-card"><span class="av" style="background:${colorFor(u.name)}">${initials(u.name)}</span>
+   <h3>${u.name}</h3><p>${u.title}</p><p>${u.dept} • 📍 ${u.location}</p>
+   <div class="mt">${badge(u.status)} <span class="badge b-vio">${u.role}</span></div>
+   <p class="small" style="margin-top:12px">✉️ ${u.email}<br>Joined ${u.joined}</p></div>`).join('')||'<div class="card">No employees match your search.</div>'}</div>`}
+if(token)load().catch(()=>{localStorage.removeItem('token')});
 </script></body></html>
