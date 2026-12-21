@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HRMS Demo — Sanitized</title>
+<style>body{font-family:system-ui;margin:0;background:#0f172a;color:#e2e8f0}main{max-width:1000px;margin:auto;padding:24px}.card{background:#1e293b;border-radius:14px;padding:18px;margin:14px 0}button{background:#38bdf8;border:0;padding:10px 14px;border-radius:8px;font-weight:700;cursor:pointer}input,select{padding:10px;border-radius:8px;border:1px solid #475569;margin:4px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.stat{font-size:32px;font-weight:800}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #334155;text-align:left}.badge{background:#164e63;padding:3px 8px;border-radius:99px}</style></head>
+<body><main><h1>HRMS Platform Demo</h1><p>Sanitized demo • Fake data only • Private company project, demo on request</p>
+<section class="card" id="login"><h2>Demo Login</h2><p>demo@example.com / demo1234 (Admin) • priya@example.com (Manager) • rahul@example.com (Employee)</p><input id="email" value="demo@example.com"><input id="password" type="password" value="demo1234"><button onclick="login()">Login</button><p id="err"></p></section>
+<section id="app" hidden><div class="card"><b id="who"></b> <button onclick="clock()">Clock In/Out</button> <button onclick="logout()">Logout</button></div>
+<div class="grid" id="stats"></div>
+<div class="card"><h2>Leave Requests</h2><input id="from" type="date"><input id="to" type="date"><button onclick="applyLeave()">Apply Leave</button><div id="leaves"></div></div>
+<div class="card"><h2>Attendance</h2><div id="attendance"></div></div>
+<div class="card"><h2>Inventory</h2><input id="item" placeholder="New asset"><button onclick="addItem()">Add Asset (Admin)</button><div id="inventory"></div></div>
+<div class="card"><h2>Employees (RBAC)</h2><div id="employees"></div></div></section></main>
+<script>let token=localStorage.token||'';
+async function api(p,m='GET',b){const r=await fetch(p,{method:m,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:b?JSON.stringify(b):undefined});const d=await r.json();if(!r.ok)throw d.error;return d}
+async function login(){try{const d=await api('/api/login','POST',{email:email.value,password:password.value});token=d.token;localStorage.token=token;load()}catch(e){err.textContent=e}}
+function logout(){localStorage.removeItem('token');location.reload()}
+function table(rows,cols){return '<table><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+cols.map(c=>'<td>'+r[c.toLowerCase()]??''+'</td>').join('')+'</tr>').join('')+'</table>'}
+async function load(){const d=await api('/api/dashboard');loginEl=document.getElementById('login');loginEl.hidden=true;app.hidden=false;who.textContent=d.me.name+' • '+d.me.role;
+stats.innerHTML=Object.entries(d.stats).map(([k,v])=>`<div class="card"><div class="stat">${v}</div>${k}</div>`).join('');
+leaves.innerHTML=d.leaves.map(l=>`<p>${l.employee} • ${l.type} ${l.from}→${l.to} <span class="badge">${l.status}</span> <button onclick="act(${l.id},'Approved')">Approve</button> <button onclick="act(${l.id},'Rejected')">Reject</button></p>`).join('');
+attendance.innerHTML=d.attendance.map(a=>`<p>${a.employee} • ${a.date} • In ${a.in} Out ${a.out}</p>`).join('');
+inventory.innerHTML=d.inventory.map(i=>`<p>${i.item} • ${i.assignedTo} • ${i.status}</p>`).join('');
+employees.innerHTML=d.employees.map(u=>`<p>${u.name} • ${u.dept} • <span class="badge">${u.role}</span></p>`).join('')}
+async function act(id,status){try{await api('/api/leaves/'+id,'PATCH',{status});load()}catch(e){alert(e)}}
+async function applyLeave(){await api('/api/leaves','POST',{from:from.value,to:to.value});load()}
+async function clock(){await api('/api/attendance/clock','POST',{});load()}
+async function addItem(){try{await api('/api/inventory','POST',{item:item.value});load()}catch(e){alert(e)}}
+if(token)load().catch(()=>{});
+</script></body></html>
